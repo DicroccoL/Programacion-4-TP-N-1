@@ -7,6 +7,7 @@ Aplicación web para consultar la cartelera y comprar entradas de cine. Está de
 - Cartelera con búsqueda por título y filtro por género, detalle de películas, reseñas y próximos estrenos con alertas.
 - Selección de butacas con reservas temporales sincronizadas entre usuarios y compra de entradas.
 - Ticket con código QR y descarga en PDF.
+- Candy Bar desde el menú principal o junto con las entradas, con productos por categoría, combos y un mismo QR para retirar el pedido.
 - Historial personal de películas, entradas y alertas para usuarios registrados.
 - Validación de códigos QR para entradas y Candy Bar, disponible para empleados y administradores.
 - Panel administrativo para gestionar películas, funciones, salas, usuarios, configuración y reportes.
@@ -35,7 +36,7 @@ Usuario → Componente Angular → Servicio → Cliente Supabase compartido
 
 Las pantallas son componentes standalone cargados mediante `loadComponent` en `app.routes.ts`. El layout contiene navegación y pie de página. Los componentes reciben acciones del usuario, mantienen estado mediante `signal` y calculan valores derivados mediante `computed`.
 
-`AdminComponent` organiza películas, salas, funciones, configuración, usuarios y reportes mediante una sección activa. Son componentes internos del panel `/admin`, no rutas hijas independientes.
+`AdminComponent` organiza películas, salas, funciones, Candy Bar, configuración, usuarios y reportes mediante una sección activa. Son componentes internos del panel `/admin`, no rutas hijas independientes.
 
 Los formularios combinan el enfoque reactivo en registro y formularios basados en plantilla en varias pantallas simples y administrativas. `SelectorFechaComponent` permite editar día, mes y año sin calendario y se integra con ambos enfoques mediante `ControlValueAccessor`. Los pipes compartidos presentan fechas y moneda.
 
@@ -51,6 +52,7 @@ Los formularios combinan el enfoque reactivo en registro y formularios basados e
 | `SalasFuncionesService` | Gestiona salas, funciones y precio base para detalle y administración. |
 | `ButacasService` | Consulta asientos, reserva/libera butacas y crea el canal Realtime para la selección. |
 | `ComprasService` | Envía la compra a una RPC y adapta su respuesta al comprobante. |
+| `CandyService` | Comparte catálogo, selección y cantidades entre Candy y Butacas; administra el catálogo mediante RPC. |
 | `ReseniasService` | Consulta reseñas y promedios y guarda calificaciones para inicio y reseñas de películas. |
 | `ExperienciaClienteService` | Ranking, alertas, historial y cancelaciones para inicio y Mis películas. |
 | `CuponesService` | Consulta y administra promociones para configuración e inicio. |
@@ -76,6 +78,7 @@ Las RPC agrupan operaciones como compra, reservas, asignación automática de sa
 5. **Experiencia personal:** Mis películas consulta historial y alertas; las cancelaciones elegibles se procesan en el servidor y se recarga el perfil.
 6. **Administración:** los módulos gestionan datos mediante servicios o llamadas específicas al backend. La creación de usuarios con rol utiliza una Edge Function.
 7. **Reportes:** el componente calcula Hoy, 7 o 30 días y solicita cuatro RPC mediante ReportesService. Las ventas usan el período; la auditoría reciente no recibe ese filtro. El CSV contiene ventas diarias y el PDF utiliza la impresión del navegador.
+8. **Candy Bar:** permite una compra independiente desde `/candy` o agregar productos y combos dentro de Butacas. El backend confirma el conjunto en una transacción y conserva el detalle en el comprobante. Las cuentas pueden recuperar sus pedidos desde Candy Bar.
 
 ## Estructura del proyecto
 
@@ -113,6 +116,7 @@ npm run build
 | --- | --- | --- |
 | `/` | Inicio y cartelera | Público |
 | `/login` | Inicio de sesión y registro | Público |
+| `/candy` | Compra independiente e historial de Candy | Compra pública; historial solo de la cuenta autenticada |
 | `/pelicula/:id` | Detalle y reseñas de una película | Público |
 | `/funciones/:id/butacas` | Selección de butacas y compra | Sin guard; el servidor valida la compra |
 | `/ticket/:id` | Ticket de una compra | Sin guard; requiere comprobante en navegación o almacenamiento de la pestaña |
@@ -128,6 +132,7 @@ El repositorio no incluye una migración completa para crear el backend desde ce
 
 - [eliminar-sala-sin-funciones.sql](supabase/sql/eliminar-sala-sin-funciones.sql): comprueba administración y elimina sala y butacas atómicamente si no hay funciones asociadas.
 - [cupones-configurables.sql](supabase/sql/cupones-configurables.sql): configuración de primera compra, cupones y adaptación de la compra.
+- [candy-compras.sql](supabase/sql/candy-compras.sql): catálogo y compras de Candy, combos con entrada, historial y retiro con QR; requiere el backend de entradas y descuentos existente.
 - [imagenes-y-auditoria-descuentos.sql](supabase/sql/imagenes-y-auditoria-descuentos.sql): bucket, políticas y triggers; requiere las tablas y función de auditoría existentes.
 - [crear-usuario-privilegiado](supabase/functions/crear-usuario-privilegiado/index.ts): Edge Function que debe desplegarse con su configuración de servidor.
 
@@ -148,10 +153,12 @@ La sincronización requiere incluir la tabla de reservas en la publicación de S
 - Los pósters pueden cargarse desde la PC o mediante URL.
 - La duración máxima de siete minutos se controla en el navegador; no es un límite configurado en Supabase.
 - Las alertas se consultan dentro de la aplicación; no envían correo ni notificaciones push.
-- El Candy Bar administrativo y el canje de puntos no tienen una experiencia completa. El crédito existe, pero no se usa como medio de pago en la compra actual.
+- Candy Bar incorpora catálogo administrativo y compra; requiere aplicar su script SQL. El canje de puntos sigue pendiente. El crédito existe, pero no se usa como medio de pago en la compra actual.
 - Reportes descarga CSV compatible con Excel, no `.xlsx`, y utiliza impresión para guardar PDF. Los tickets utilizan jsPDF.
-- Un enlace de ticket abierto en otro navegador no recupera automáticamente el comprobante desde el servidor.
+- Un enlace de ticket abierto en otro navegador no recupera automáticamente el comprobante. Para compras con Candy, las cuentas pueden recuperarlo desde su historial en Candy Bar.
 
 ## Documentación técnica
 
 Consultar [Decisiones técnicas](docs/decisiones-tecnicas.md) para conocer los motivos y límites de las soluciones implementadas.
+
+La [integración de Candy Bar](docs/candy-bar.md) detalla su activación, reglas de precios, combos, QR y archivos involucrados.

@@ -23,19 +23,24 @@ import { FechaArgentinaPipe } from '../../shared/pipes/fecha-argentina.pipe';
           <h1 id="titulo-ticket">Tu ticket</h1>
           <p class="estado-confirmado">Compra confirmada</p>
           <div class="datos">
+            @if (t.butacas.length) {
             <div><span>Película</span><strong>{{ t.pelicula }}</strong></div>
             <div><span>Función</span><strong>{{ fecha(t.fechaFuncion) }}</strong></div>
             <div><span>Sala</span><strong>{{ t.sala }} · {{ t.formato }} · {{ t.idioma === 'CASTELLANO' ? 'Castellano' : 'Subtitulada' }}</strong></div>
             <div><span>Butacas</span><strong>{{ t.butacas.join(', ') }}</strong></div>
-            <div><span>N.º de orden</span><strong>{{ t.ordenId }}</strong></div>
-            <div><span>Subtotal</span><strong>{{ (t.subtotal ?? t.total) | currency:'ARS':'symbol':'1.0-0' }}</strong></div>
-            @if ((t.descuento ?? 0) > 0 && t.codigoCupon) {
-              <div class="descuento"><span>Cupón {{ t.codigoCupon }} · {{ porcentaje(t) }}% OFF</span><strong>−{{ t.descuento | currency:'ARS':'symbol':'1.0-0' }}</strong></div>
+            } @else { <div><span>Compra</span><strong>Candy Bar</strong></div> }
+            @for (item of t.candy ?? []; track $index) {
+              <div><span>{{ item.cantidad }} × {{ item.nombre }} @if (item.incluyeEntrada) { <small>(entrada normal incluida)</small> } @if (item.contenido) { <small>{{ item.contenido }}</small> }</span><strong>{{ item.total | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
             }
-            <div class="total"><span>Total</span><strong>{{ t.total | currency:'ARS':'symbol':'1.0-0' }}</strong></div>
+            <div><span>N.º de orden</span><strong>{{ t.ordenId }}</strong></div>
+            <div><span>Subtotal</span><strong>{{ (t.subtotal ?? t.total) | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
+            @if ((t.descuento ?? 0) > 0 && t.codigoCupon) {
+              <div class="descuento"><span>Cupón {{ t.codigoCupon }} · {{ porcentaje(t) }}% OFF sobre artículos elegibles</span><strong>−{{ t.descuento | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
+            }
+            <div class="total"><span>Total</span><strong>{{ t.total | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
           </div>
           @if (qr()) { <img class="qr" [src]="qr()" alt="QR de identificación de la orden"> }
-          <p class="nota">Tu orden quedó registrada y las butacas ya están ocupadas. El QR de este ticket está listo para validar en el cine. El sitio todavía no procesa pagos en línea.</p>
+          <p class="nota">Tu compra quedó registrada. @if (t.butacas.length) { Las butacas ya están ocupadas. } @if (t.candy?.length) { Presentá este mismo QR para retirar Candy Bar. } Cada tipo de entrega se valida una sola vez. El sitio no procesa pagos en línea.</p>
           <button type="button" class="descargar" [disabled]="!qr()" (click)="descargarPdf()">Descargar ticket en PDF</button>
         </section>
       }
@@ -69,7 +74,7 @@ export class TicketComponent implements OnInit {
       } catch { compra = undefined; }
     }
     if (!compra || compra.ordenId !== id) {
-      this.error.set('No encontramos los datos de esta orden en esta sesión. Volvé a seleccionar las butacas para generar un ticket.');
+      this.error.set('No encontramos el comprobante en esta pestaña. Si ya confirmaste la compra, no la repitas: consultá tu historial o al personal del cine.');
       this.cargando.set(false);
       return;
     }
@@ -93,25 +98,40 @@ export class TicketComponent implements OnInit {
     const qr = this.qr();
     if (!t || !qr) return;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
-    const x = 16;
     let y = 20;
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(20); pdf.text('WILDECINEMAS', x, y);
-    y += 10; pdf.setFontSize(15); pdf.text('Ticket de función', x, y);
-    y += 8; pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
-    pdf.text('Estado: COMPRA CONFIRMADA', x, y); y += 7;
-    pdf.text(pdf.splitTextToSize(`Película: ${t.pelicula}`, 116), x, y); y += 8;
-    pdf.text(`Función: ${this.fecha(t.fechaFuncion)}`, x, y); y += 7;
-    pdf.text(`Sala ${t.sala} · ${t.formato} · ${t.idioma === 'CASTELLANO' ? 'Castellano' : 'Subtitulada'}`, x, y); y += 7;
-    pdf.text(pdf.splitTextToSize(`Butacas: ${t.butacas.join(', ')}`, 116), x, y); y += 8;
-    pdf.text(`Orden: ${t.ordenId}`, x, y); y += 8;
-    pdf.text(`Subtotal: ${this.moneda(t.subtotal ?? t.total)}`, x, y); y += 7;
-    if ((t.descuento ?? 0) > 0 && t.codigoCupon) {
-      pdf.text(`Cupón ${t.codigoCupon} (${this.porcentaje(t)}% OFF): -${this.moneda(t.descuento ?? 0)}`, x, y); y += 7;
+    // Los pedidos largos agregan páginas en lugar de recortar productos o tapar el QR.
+    const texto = (valor: string): void => {
+      const lineas = pdf.splitTextToSize(valor, 116) as string[];
+      for (const linea of lineas) {
+        if (y > 190) { pdf.addPage(); y = 20; }
+        pdf.text(linea, 16, y); y += 6;
+      }
+      y += 2;
+    };
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(20); texto('WILDECINEMAS');
+    pdf.setFontSize(14); texto(t.butacas.length ? 'Ticket de función y compra' : 'Ticket de Candy Bar');
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+    texto('Estado: COMPRA CONFIRMADA');
+    if (t.butacas.length) {
+      texto(`Película: ${t.pelicula}`);
+      texto(`Función: ${this.fecha(t.fechaFuncion)}`);
+      texto(`Sala ${t.sala} · ${t.formato} · ${t.idioma === 'CASTELLANO' ? 'Castellano' : 'Subtitulada'}`);
+      texto(`Butacas: ${t.butacas.join(', ')}`);
     }
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13); pdf.text(`Total: ${this.moneda(t.total)}`, x, y); y += 9;
+    for (const item of t.candy ?? []) {
+      texto(`${item.cantidad} x ${item.nombre}: ${this.moneda(item.total)}${item.incluyeEntrada ? ' (entrada normal incluida)' : ''}`);
+      if (item.contenido) texto(item.contenido);
+    }
+    texto(`Orden: ${t.ordenId}`);
+    texto(`Subtotal: ${this.moneda(t.subtotal ?? t.total)}`);
+    if ((t.descuento ?? 0) > 0 && t.codigoCupon) {
+      texto(`Cupón ${t.codigoCupon} (${this.porcentaje(t)}% OFF): -${this.moneda(t.descuento ?? 0)}`);
+    }
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13); texto(`Total: ${this.moneda(t.total)}`);
+    if (y + 65 > 195) { pdf.addPage(); y = 20; }
     pdf.addImage(qr, 'PNG', 49, y, 50, 50); y += 55;
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
-    pdf.text(pdf.splitTextToSize('Compra confirmada. El QR está listo para validar en el cine. Este sitio no procesa pagos en línea.', 116), x, y);
+    texto('Presentá el QR para validar tus entradas y/o retirar Candy Bar, una vez por tipo de entrega. Este sitio no procesa pagos en línea.');
     pdf.save(`ticket-${t.ordenId.slice(0, 8)}.pdf`);
   }
 
@@ -120,6 +140,6 @@ export class TicketComponent implements OnInit {
   }
 
   private moneda(value: number): string {
-    return this.formatoMoneda.transform(value, 'ARS', 'symbol', '1.0-0') ?? '$ 0';
+    return this.formatoMoneda.transform(value, 'ARS', 'symbol', '1.0-2') ?? '$ 0';
   }
 }

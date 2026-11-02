@@ -3,26 +3,13 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from './auth.service';
 import { Butaca } from '../../models/cine.model';
 
-/**
- * Gestiona el mapa de butacas y sus reservas temporales.
- *
- * Las reservas se identifican con un token de compra y se confirman en
- * Supabase para coordinar a los usuarios que están seleccionando asientos
- * al mismo tiempo. El canal Realtime avisa de cambios para que la pantalla
- * actualice el mapa.
- *
- * Se utiliza en la pantalla de selección de butacas.
- */
+//permite que que se pueda inyectar en cualquier componente 
 @Injectable({ providedIn: 'root' })
 export class ButacasService {
   constructor(private readonly auth: AuthService) {}
 
-  /**
-   * Obtiene las butacas de la sala y marca la ocupación devuelta por la RPC:
-   * entradas pagadas y reservas activas. obtenerReservasActivas permite a la
-   * pantalla distinguir reservas ajenas de la selección propia.
-   */
   async obtenerButacas(funcionId: string): Promise<Butaca[]> {
+    //buscar la sala de la funcion
     const { data: funcion, error: errorFuncion } = await this.auth.client
       .from('funciones')
       .select('sala_id')
@@ -30,6 +17,7 @@ export class ButacasService {
       .single();
     if (errorFuncion) throw errorFuncion;
 
+    //buscar todas las butacas de la sala
     const { data, error } = await this.auth.client
       .from('butacas')
       .select('*')
@@ -37,7 +25,7 @@ export class ButacasService {
       .order('fila')
       .order('numero');
     if (error) throw error;
-
+    //consultar las butacas ocupadas en la funcion
     const { data: compradas, error: errorEntradas } = await this.auth.client.rpc(
       'butacas_ocupadas_funcion',
       { p_funcion_id: funcionId },
@@ -55,7 +43,7 @@ export class ButacasService {
     }));
   }
 
-  /** Lista las reservas que todavía no vencieron para una función. */
+
   async obtenerReservasActivas(
     funcionId: string,
   ): Promise<Array<{ butacaId: string; expiraEn: string }>> {
@@ -72,7 +60,6 @@ export class ButacasService {
     }));
   }
 
-  /** Intenta reservar una butaca temporalmente con el token de compra. */
   async reservarButaca(funcionId: string, butacaId: string, token: string): Promise<string> {
     const { data, error } = await this.auth.client.rpc('tomar_reserva_butaca', {
       p_funcion_id: funcionId,
@@ -83,10 +70,7 @@ export class ButacasService {
     return String(data);
   }
 
-  /**
-   * Libera las reservas del token. Si se pasan IDs, libera solo esas butacas;
-   * si no, libera todas las reservas asociadas al token.
-   */
+
   async liberarReservas(token: string, butacaIds?: string[]): Promise<void> {
     const { error } = await this.auth.client.rpc('liberar_reservas_butacas', {
       p_token: token,
@@ -95,10 +79,7 @@ export class ButacasService {
     if (error) throw error;
   }
 
-  /**
-   * Se suscribe a cambios de reservas de una función.
-   * El componente debe quitar el canal cuando deje de utilizarlo.
-   */
+ 
   canalReservas(funcionId: string, alCambiar: () => void): RealtimeChannel {
     return this.auth.client
       .channel(`reservas-funcion-${funcionId}`)

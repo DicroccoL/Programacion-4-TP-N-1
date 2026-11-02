@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { AuthService } from './auth.service';
+import { ItemCandyCompra, LineaCandyTicket } from '../../models/candybar.model';
 
 /** Datos de la orden que la pantalla del ticket necesita mostrar. */
 export interface ComprobanteCompra {
@@ -18,6 +19,9 @@ export interface ComprobanteCompra {
   formato: string;
   idioma: string;
   butacas: string[];
+  candy?: LineaCandyTicket[];
+  totalCandy?: number;
+  candyRetirado?: boolean;
 }
 
 /**
@@ -44,20 +48,47 @@ export class ComprasService {
     fechaNacimiento: string | null,
     asisteAdulto: boolean,
     codigoCupon: string | null = null,
+    candy: ItemCandyCompra[] = [],
+    solicitud?: string,
   ): Promise<ComprobanteCompra> {
-    const { data, error } = await this.auth.client.rpc('comprar_orden_con_comprobante', {
+    const parametros = {
       p_funcion_id: funcionId,
       p_butaca_ids: butacaIds,
       p_token: token,
       p_fecha_nacimiento: fechaNacimiento,
       p_asiste_adulto: asisteAdulto,
       p_codigo_cupon: codigoCupon?.trim().toUpperCase() || null,
-    });
+    };
+    // Sin Candy conservamos la RPC original. Con Candy se confirma todo en una transacción.
+    const { data, error } = candy.length
+      ? await this.auth.client.rpc('comprar_con_candy', { ...parametros, p_items: candy, p_solicitud: solicitud })
+      : await this.auth.client.rpc('comprar_orden_con_comprobante', parametros);
     if (error) throw error;
 
-    const row = (data as Record<string, unknown>[] | null)?.[0];
+    const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
     if (!row) throw new Error('No se recibió el comprobante de la orden. Volvé a intentarlo.');
+    return this.adaptarComprobante(row);
+  }
 
+  /** Compra independiente: no necesita película ni reserva de butacas. */
+  async comprarCandy(items: ItemCandyCompra[], solicitud: string, codigoCupon = ''): Promise<ComprobanteCompra> {
+    const { data, error } = await this.auth.client.rpc('comprar_con_candy', {
+      p_items: items, p_solicitud: solicitud,
+      p_funcion_id: null, p_butaca_ids: [], p_token: null,
+      p_fecha_nacimiento: null, p_asiste_adulto: false, p_codigo_cupon: codigoCupon.trim().toUpperCase() || null,
+    });
+    if (error) throw error;
+    if (!data) throw new Error('No se recibió el comprobante de Candy Bar.');
+    return this.adaptarComprobante(data as Record<string, unknown>);
+  }
+
+  async obtenerMisPedidosCandy(): Promise<ComprobanteCompra[]> {
+    const { data, error } = await this.auth.client.rpc('obtener_mis_pedidos_candy');
+    if (error) throw error;
+    return (data ?? []).map((row: Record<string, unknown>) => this.adaptarComprobante(row));
+  }
+
+  private adaptarComprobante(row: Record<string, unknown>): ComprobanteCompra {
     return {
       ordenId: String(row['orden_id']),
       codigoQr: String(row['codigo_qr']),
@@ -68,12 +99,15 @@ export class ComprasService {
       codigoCupon: row['codigo_cupon'] == null ? null : String(row['codigo_cupon']),
       fechaCompra: String(row['fecha_compra']),
       estado: String(row['estado']),
-      pelicula: String(row['pelicula']),
-      fechaFuncion: String(row['fecha_funcion']),
-      sala: Number(row['sala']),
-      formato: String(row['formato']),
-      idioma: String(row['idioma']),
+      pelicula: String(row['pelicula'] ?? ''),
+      fechaFuncion: String(row['fecha_funcion'] ?? ''),
+      sala: Number(row['sala'] ?? 0),
+      formato: String(row['formato'] ?? ''),
+      idioma: String(row['idioma'] ?? ''),
       butacas: (row['butacas'] as string[] | null) ?? [],
+      candy: (row['candy'] as LineaCandyTicket[] | null) ?? [],
+      totalCandy: Number(row['total_candy'] ?? 0),
+      candyRetirado: Boolean(row['candy_retirado']),
     };
   }
 }

@@ -224,6 +224,42 @@ Las operaciones sin usuario autenticado pueden tener actor nulo y se muestran co
 
 **Motivo:** Ticket puede mostrar la respuesta de compra y recuperarla al actualizar la misma pestaña sin repetir la operación.
 
-**Alcance:** un enlace abierto desde otro navegador no recupera los datos. Una recuperación independiente requeriría una consulta autorizada del comprobante al backend.
+**Alcance:** un enlace abierto desde otro navegador no recupera los datos automáticamente. Las compras que incluyen Candy incorporan una consulta autenticada para recuperar el comprobante desde el historial de Candy Bar.
 
 **Dónde:** ButacasComponent y TicketComponent.
+
+## 22. Un catálogo de Candy para dos flujos de compra
+
+**Decisión:** reutilizar SelectorCandyComponent y CandyService desde la página independiente y dentro de Butacas.
+
+**Motivo:** ambos accesos ofrecen los mismos productos, categorías, combos y cantidades. La selección compartida acompaña la navegación y agregar Candy después de elegir butacas no requiere abandonar esa pantalla ni liberar reservas.
+
+**Dónde:** `pages/candy`, `shared/components/selector-candy`, CandyService y ButacasComponent.
+
+## 23. Compra conjunta y reintentos controlados
+
+**Decisión:** confirmar Candy y las entradas opcionales mediante una RPC transaccional que reutiliza la compra de entradas existente. Un UUID identifica cada intento y el servidor conserva su resultado.
+
+**Motivo:** evita registrar solo una parte de la compra y permite devolver el mismo comprobante si la respuesta se pierde, sin duplicar órdenes ni puntos. Los precios se consultan en el servidor; el navegador entrega identificadores y cantidades.
+
+**Alcance:** la compra sin Candy mantiene su RPC anterior. La protección nueva de reintentos corresponde al flujo con Candy.
+
+**Dónde:** ComprasService, CandyService y `supabase/sql/candy-compras.sql`.
+
+## 24. Combos a precio fijo e historial de productos
+
+**Decisión:** los combos no acumulan cupones. Los que incluyen entrada reemplazan una entrada normal y mantienen el recargo VIP. Las líneas guardan nombre y composición de la compra, y los artículos pueden desactivarse.
+
+**Motivo:** permite fijar el importe promocional sin cobrar otra vez la entrada incluida. Conservar datos históricos evita que editar un combo cambie lo que un cliente compró.
+
+**Alcance:** no incorpora inventario ni canje de puntos. Los descuentos elegibles se aplican a productos individuales, entradas fuera de combos y diferencias VIP.
+
+**Dónde:** administración de Candy y la RPC de compra.
+
+## 25. Un QR con dos usos independientes
+
+**Decisión:** mantener el código de la orden y sus indicadores de validación separados para entradas y Candy.
+
+**Motivo:** el cliente presenta un mismo comprobante en acceso y mostrador, sin permitir dos retiros del pedido. La validación informa al empleado los productos y cantidades. Una orden ya utilizada no admite el reintegro completo por cancelación.
+
+**Dónde:** validar_qr_orden, cancelar_mi_orden y TicketComponent. Consultar [Candy Bar](candy-bar.md) para activación y alcance.

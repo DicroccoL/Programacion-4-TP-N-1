@@ -1,0 +1,45 @@
+<section class="admin-candy">
+  <header><h3>Candy Bar y combos</h3><p>Organizá productos por categoría y configurá combos a precio fijo. Desactivá un artículo para dejar de venderlo sin borrar su historial.</p></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (mensaje()) { <p class="ok" role="status">{{ mensaje() }}</p> }
+  <button type="button" [disabled]="ocupado()" (click)="cargar()">Actualizar catálogo</button>
+  <form #categoriaForm="ngForm" (ngSubmit)="guardar('CATEGORIA')">
+    <h4>Nueva categoría</h4>
+    <label>Nombre<input name="categoria" required maxlength="80" [(ngModel)]="categoriaNombre"></label>
+    <button [disabled]="ocupado() || categoriaForm.invalid || !categoriaNombre.trim()">Crear categoría</button>
+  </form>
+  <div class="formularios">
+    <form #productoForm="ngForm" (ngSubmit)="guardar('PRODUCTO')">
+      <h4>{{ producto.id ? 'Editar producto' : 'Nuevo producto' }}</h4>
+      <label>Nombre<input name="nombre" required maxlength="120" [(ngModel)]="producto.nombre"></label>
+      <label>Categoría<select name="categoriaId" required [(ngModel)]="producto.categoriaId"><option value="">Seleccioná una categoría</option>@for (cat of catalogo().categorias; track cat.id) { <option [value]="cat.id">{{ cat.nombre }}</option> }</select></label>
+      <label>Precio ($)<input name="precio" type="number" required min="0" max="10000000" step="0.01" [(ngModel)]="producto.precio"></label>
+      <label class="check"><input name="activo" type="checkbox" [(ngModel)]="producto.activo"> Disponible para comprar</label>
+      <button [disabled]="ocupado() || productoForm.invalid || !producto.nombre.trim()">Guardar producto</button>
+      <button type="button" [disabled]="ocupado()" (click)="nuevoProducto()">Nuevo / cancelar edición</button>
+    </form>
+    <form #comboForm="ngForm" (ngSubmit)="guardar('COMBO')">
+      <h4>{{ combo.id ? 'Editar combo' : 'Nuevo combo' }}</h4>
+      <label>Nombre<input name="nombre" required maxlength="120" [(ngModel)]="combo.nombre"></label>
+      <label>Precio fijo ($)<input name="precio" type="number" required min="0" max="10000000" step="0.01" [(ngModel)]="combo.precioFijo"></label>
+      <label class="check"><input name="entrada" type="checkbox" [(ngModel)]="combo.incluyeEntrada"> Incluye una entrada normal (VIP paga diferencia)</label>
+      <label class="check"><input name="destacado" type="checkbox" [(ngModel)]="combo.destacado"> Destacar durante la compra</label>
+      <label class="check"><input name="activo" type="checkbox" [(ngModel)]="combo.activo"> Disponible para comprar</label>
+      <fieldset><legend>Productos incluidos (al menos uno)</legend>
+        @for (p of catalogo().productos; track p.id) {
+          <label>{{ p.nombre }} {{ p.activo === false ? '(inactivo)' : '' }}<input [name]="'cantidad-' + p.id" type="number" min="0" max="10" step="1" [(ngModel)]="cantidades[p.id]"></label>
+        }
+      </fieldset>
+      <button [disabled]="ocupado() || comboForm.invalid || !combo.nombre.trim()">Guardar combo</button>
+      <button type="button" [disabled]="ocupado()" (click)="nuevoCombo()">Nuevo / cancelar edición</button>
+    </form>
+  </div>
+  <section><h4>Productos</h4><div class="lista">
+    @for (p of catalogo().productos; track p.id) { <article><span>{{ p.nombre }} · {{ p.precio | currency:'ARS':'symbol':'1.0-2' }} · {{ p.activo === false ? 'Inactivo' : 'Activo' }}</span><button type="button" [disabled]="ocupado()" (click)="editarProducto(p)">Editar</button></article> }
+    @empty { <p>Creá una categoría y sus productos para habilitar la venta.</p> }
+  </div></section>
+  <section><h4>Combos</h4><div class="lista">
+    @for (c of catalogo().combos; track c.id) { <article><span>{{ c.nombre }} · {{ c.precioFijo | currency:'ARS':'symbol':'1.0-2' }} · {{ c.activo === false ? 'Inactivo' : 'Activo' }}<small>{{ candy.contenido(c) }}</small></span><button type="button" [disabled]="ocupado()" (click)="editarCombo(c)">Editar</button></article> }
+    @empty { <p>No hay combos configurados.</p> }
+  </div></section>
+</section>

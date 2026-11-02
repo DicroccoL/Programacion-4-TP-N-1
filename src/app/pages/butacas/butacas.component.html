@@ -32,6 +32,13 @@
           }
         </div></div>
         <p class="nota-mapa">Las butacas seleccionadas se reservan durante 5 minutos mientras completás la compra. Una vez creada la orden, quedan ocupadas. La disponibilidad se actualiza en tiempo real.</p>
+        @if (seleccionadas().length) {
+          <details class="candy-opcional" [open]="candy.seleccion().length > 0">
+            <summary>Sumar Candy Bar a mis entradas (opcional)</summary>
+            <p>Elegí productos o combos. Podés continuar sin agregar nada; el pedido se retira con el mismo QR.</p>
+            <app-selector-candy [conEntradas]="true" />
+          </details>
+        }
       </section>
       <aside class="resumen">
         <h2>Resumen</h2>
@@ -39,7 +46,15 @@
         @else {
           <ul>@for (butaca of seleccionadas(); track butaca.id) {<li><span>{{ butaca.fila }}{{ butaca.numero }}<small>{{ butaca.tipo === 'VIP' ? ' · VIP' : butaca.tipo === 'ACCESIBLE' ? ' · Accesible' : '' }}</small></span><strong>{{ precio(butaca) | currency:'ARS':'symbol':'1.0-0' }}</strong><button type="button" aria-label="Quitar butaca" (click)="alternar(butaca)">×</button></li>}</ul>
           <div class="subtotal"><span>Subtotal</span><strong>{{ subtotal() | currency:'ARS':'symbol':'1.0-0' }}</strong></div>
-          <div class="total"><span>Total antes de descuentos</span><strong>{{ subtotal() | currency:'ARS':'symbol':'1.0-0' }}</strong></div>
+          @if (candy.seleccion().length) {
+            <h3>Candy Bar</h3>
+            @for (item of candy.lineas(); track item.tipo + item.id) {
+              <div class="subtotal"><span>{{ item.cantidad }} × {{ item.nombre }}</span><strong>{{ item.precio * item.cantidad | currency:'ARS':'symbol':'1.0-2' }}</strong><button type="button" [disabled]="comprando()" [attr.aria-label]="'Quitar ' + item.nombre" (click)="candy.cambiar(item.tipo, item.id, 0)">×</button></div>
+            }
+            @if (candy.entradasIncluidas()) { <small>{{ candy.entradasIncluidas() }} entrada(s) normal(es) incluida(s) en combos; VIP abona la diferencia.</small> }
+            @if (candyInvalido()) { <p class="mensaje-error" role="alert">Seleccioná una butaca por cada combo con entrada y quitá los artículos no disponibles.</p> }
+          }
+          <div class="total"><span>Total antes de descuentos</span><strong>{{ totalConCandy() | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
           @if (edadMinima()) {
             <div class="control-edad"><strong>Clasificación {{ f.pelicula?.clasificacion }}</strong>
               @if (!usuarioAutenticado()) {
@@ -55,7 +70,8 @@
             <label>Cupón de descuento<input type="text" name="codigoCupon" maxlength="30" [(ngModel)]="codigoCupon" placeholder="Código del cupón"></label>
             <small>Se valida al confirmar. Se aplica el mayor descuento disponible y se detalla en el ticket.</small>
           }
-          <button class="comprar" type="button" [disabled]="comprando() || compraBloqueadaEdad()" (click)="comprar()">{{ comprando() ? 'Procesando…' : 'Comprar' }}</button>
+          @if (candy.seleccion().length) { <small>Los cupones se aplican a productos individuales, entradas fuera de combos y diferencias VIP. Los combos conservan su precio fijo.</small> }
+          <button class="comprar" type="button" [disabled]="comprando() || compraBloqueadaEdad() || candyInvalido() || (candy.seleccion().length > 0 && (candy.cargando() || !!candy.error()))" (click)="comprar()">{{ comprando() ? 'Procesando…' : 'Comprar' }}</button>
           <small class="nota-pago">Al tocar Comprar se genera la orden y se abre tu ticket con QR válido. No se procesa un pago online.</small>
         }
         @if (error() && funcion()) {<p class="mensaje-error" role="alert">{{ error() }}</p>}

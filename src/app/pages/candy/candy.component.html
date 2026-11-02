@@ -1,0 +1,37 @@
+<main class="candy-page">
+  <header>
+    <span class="eyebrow">WILDECINEMAS · CANDY BAR</span>
+    <h1>Algo rico para tu próxima película</h1>
+    <p>Comprá productos y combos sin elegir una película, o sumalos a tus entradas después de seleccionar butacas.</p>
+    <a routerLink="/">Elegir película →</a>
+  </header>
+  <div class="candy-layout">
+    <app-selector-candy />
+    <aside aria-label="Resumen de Candy Bar">
+      <h2>Tu pedido</h2>
+      @for (item of candy.lineas(); track item.tipo + item.id) {
+        <div class="linea">
+          <span>{{ item.cantidad }} × {{ item.nombre }} @if (!item.disponible) { <small>No disponible</small> }</span>
+          <strong>{{ item.precio * item.cantidad | currency:'ARS':'symbol':'1.0-2' }}</strong>
+          <button type="button" [disabled]="comprando()" [attr.aria-label]="'Quitar ' + item.nombre" (click)="candy.cambiar(item.tipo, item.id, 0)">×</button>
+        </div>
+      } @empty { <p>Agregá tus favoritos para comenzar.</p> }
+      @if (candy.entradasIncluidas()) { <p>Tu selección contiene un combo con entrada. <a routerLink="/">Elegí una película y sus butacas para continuar.</a></p> }
+      <div class="total"><span>Total estimado</span><strong>{{ candy.total() | currency:'ARS':'symbol':'1.0-2' }}</strong></div>
+      @if (auth.isLoggedIn()) { <label>Cupón (opcional)<input name="cuponCandy" maxlength="30" [(ngModel)]="codigoCupon" [disabled]="comprando()"></label><p class="nota">Se aplica el mayor beneficio elegible entre primera compra y cupón. Los combos mantienen su precio fijo.</p> }
+      <button class="comprar" type="button" [disabled]="comprando() || candy.cargando() || !!candy.error() || !candy.seleccion().length || !candy.seleccionValida() || candy.entradasIncluidas() > 0" (click)="comprar()">{{ comprando() ? 'Confirmando…' : 'Confirmar compra de Candy' }}</button>
+      <p class="nota">Retirá tu pedido presentando el QR del comprobante. No se procesa un pago online. Los precios se confirman al comprar.</p>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    </aside>
+  </div>
+  @if (auth.isLoggedIn()) {
+    <section class="historial"><h2>Mis pedidos de Candy Bar</h2><button type="button" (click)="cargarPedidos()">Actualizar pedidos</button>
+      @if (errorHistorial()) { <p class="error" role="alert">{{ errorHistorial() }}</p> }
+      @for (pedido of pedidos(); track pedido.ordenId) {
+        <article><span>{{ pedido.fechaCompra | fechaArgentina:true }} · {{ pedido.total | currency:'ARS':'symbol':'1.0-2' }} · {{ pedido.estado }} · {{ pedido.candyRetirado ? 'Candy retirado' : 'Candy sin retirar' }}</span>
+          @if (pedido.estado === 'PAGADA') { <button type="button" (click)="verPedido(pedido)">Ver comprobante y QR</button> }
+        </article>
+      } @empty { <p>Todavía no hay pedidos para mostrar.</p> }
+    </section>
+  }
+</main>

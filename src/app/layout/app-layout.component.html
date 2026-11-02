@@ -7,6 +7,7 @@
       </a>
 
       <nav class="nav-links">
+        <a routerLink="/candy" routerLinkActive="active">Candy Bar</a>
         @if (!authService.isAdmin()) {
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
             Cartelera

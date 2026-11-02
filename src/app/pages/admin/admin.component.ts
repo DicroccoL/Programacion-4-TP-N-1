@@ -6,6 +6,7 @@ import { AdminFuncionesComponent } from './funciones/admin-funciones.component';
 import { AdminConfiguracionComponent } from './configuracion/admin-configuracion.component';
 import { AdminUsuariosComponent } from './usuarios/admin-usuarios.component';
 import { AdminReportesComponent } from './reportes/admin-reportes.component';
+import { AdminCandyComponent } from './candy/admin-candy.component';
 
 export type SeccionAdmin =
   | 'peliculas'
@@ -19,7 +20,7 @@ export type SeccionAdmin =
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [AdminPeliculasComponent, AdminSalasComponent, AdminFuncionesComponent, AdminConfiguracionComponent, AdminUsuariosComponent, AdminReportesComponent],
+  imports: [AdminPeliculasComponent, AdminSalasComponent, AdminFuncionesComponent, AdminConfiguracionComponent, AdminUsuariosComponent, AdminReportesComponent, AdminCandyComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })

@@ -7,13 +7,15 @@ import { AuthService } from '../../core/services/auth.service';
 import { SalasFuncionesService } from '../../core/services/salas-funciones.service';
 import { ButacasService } from '../../core/services/butacas.service';
 import { ComprasService } from '../../core/services/compras.service';
+import { CandyService } from '../../core/services/candy.service';
+import { SelectorCandyComponent } from '../../shared/components/selector-candy/selector-candy.component';
 import { Butaca, Funcion } from '../../models/cine.model';
 import { FechaArgentinaPipe } from '../../shared/pipes/fecha-argentina.pipe';
 import { SelectorFechaComponent } from '../../shared/components/selector-fecha/selector-fecha.component';
 
 @Component({
   selector: 'app-butacas', standalone: true,
-  imports: [CurrencyPipe, FechaArgentinaPipe, RouterLink, FormsModule, SelectorFechaComponent],
+  imports: [CurrencyPipe, FechaArgentinaPipe, RouterLink, FormsModule, SelectorFechaComponent, SelectorCandyComponent],
   templateUrl: './butacas.component.html', styleUrl: './butacas.component.css',
 })
 export class ButacasComponent implements OnInit, OnDestroy {
@@ -23,6 +25,7 @@ export class ButacasComponent implements OnInit, OnDestroy {
   private readonly butacasService = inject(ButacasService);
   private readonly comprasService = inject(ComprasService);
   private readonly auth = inject(AuthService);
+  readonly candy = inject(CandyService);
   readonly funcion = signal<Funcion | null>(null);
   readonly peliculaTitulo = signal('');
   readonly butacas = signal<Butaca[]>([]);
@@ -37,6 +40,9 @@ export class ButacasComponent implements OnInit, OnDestroy {
   readonly avisoEdadLeido = signal(false);
   codigoCupon = '';
   readonly subtotal = computed(() => this.seleccionadas().reduce((total, butaca) => total + this.precio(butaca), 0));
+  // Cada combo con entrada reemplaza el precio de una entrada normal; VIP conserva la diferencia.
+  readonly totalConCandy = computed(() => this.subtotal() + this.candy.total() - this.candy.entradasIncluidas() * (this.funcion()?.precioBase ?? 0));
+  readonly candyInvalido = computed(() => !this.candy.seleccionValida() || this.candy.entradasIncluidas() > this.seleccionadas().length);
   readonly edadMinima = computed(() => this.funcion()?.pelicula?.clasificacion === '+18' ? 18 : this.funcion()?.pelicula?.clasificacion === '+13' ? 13 : 0);
   readonly preventaBloqueada = computed(() => {
     const pelicula = this.funcion()?.pelicula;
@@ -96,11 +102,12 @@ export class ButacasComponent implements OnInit, OnDestroy {
 
   precio(butaca: Butaca): number {
     const base = this.funcion()?.precioBase ?? 0;
-    return butaca.tipo === 'VIP' ? Math.round(base * 1.5) : base;
+    return butaca.tipo === 'VIP' ? Math.round(base * 1.5 * 100) / 100 : base;
   }
   estaSeleccionada(id: string): boolean { return this.seleccionadas().some(b => b.id === id); }
   estaReservada(id: string): boolean { return this.reservadasPorOtros().has(id); }
   async alternar(butaca: Butaca): Promise<void> {
+    if (this.comprando()) return;
     this.error.set(''); this.mensaje.set('');
     if (this.preventaBloqueada()) { this.error.set('La compra todavía no está habilitada: esta película no tiene la preventa activa.'); return; }
     if (butaca.ocupadaEnFuncion || this.estaReservada(butaca.id)) return;
@@ -123,20 +130,26 @@ export class ButacasComponent implements OnInit, OnDestroy {
   }
 
   async comprar(): Promise<void> {
+    if (this.comprando()) return;
     if (this.preventaBloqueada()) { this.error.set('La compra todavía no está habilitada: esta película no tiene la preventa activa.'); return; }
     if (!this.seleccionadas().length) return;
+    if (this.candyInvalido()) { this.error.set('Revisá Candy Bar: necesitás una butaca por cada combo con entrada y artículos disponibles.'); return; }
     this.comprando.set(true); this.error.set(''); this.mensaje.set('');
+    this.candy.bloqueado.set(true);
     try {
+      const items = this.candy.seleccion();
+      const solicitud = this.candy.solicitudPara({ items, funcion: this.funcionId, butacas: this.seleccionadas().map(b => b.id), token: this.token, nacimiento: this.fechaNacimiento(), adulto: this.usuarioAutenticado() ? this.asisteAdulto() : this.avisoEdadLeido(), cupon: this.codigoCupon });
       const comprobante = await this.comprasService.crearOrden(this.funcionId,
         this.seleccionadas().map(b => b.id), this.token, this.usuarioAutenticado() ? (this.fechaNacimiento() || null) : null,
-        this.usuarioAutenticado() ? this.asisteAdulto() : this.avisoEdadLeido(), this.codigoCupon);
+        this.usuarioAutenticado() ? this.asisteAdulto() : this.avisoEdadLeido(), this.codigoCupon, items, solicitud);
       // La compra ya se confirmó: un fallo al recargar puntos no debe ocultar el ticket.
       try { await this.auth.refreshCurrentProfile(); } catch { /* Se recargará al volver a iniciar sesión. */ }
       try { sessionStorage.setItem(`ticket:${comprobante.ordenId}`, JSON.stringify(comprobante)); } catch { /* La navegación conserva el ticket en history.state. */ }
       this.seleccionadas.set([]);
+      this.candy.limpiar();
       await this.router.navigate(['/ticket', comprobante.ordenId], { state: { comprobante } });
     } catch (e) { this.error.set(this.mensajeErrorCompra(e)); }
-    finally { this.comprando.set(false); }
+    finally { this.comprando.set(false); this.candy.bloqueado.set(false); }
   }
 
   private mensajeErrorCompra(error: unknown): string {

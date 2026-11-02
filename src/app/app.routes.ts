@@ -15,6 +15,10 @@ export const routes: Routes = [
       import('./pages/auth/auth.component').then((m) => m.AuthComponent),
   },
   {
+    path: 'candy',
+    loadComponent: () => import('./pages/candy/candy.component').then(m => m.CandyComponent),
+  },
+  {
     path: 'pelicula/:id',
     loadComponent: () =>
       import('./pages/detalle-pelicula/detalle-pelicula.component').then(

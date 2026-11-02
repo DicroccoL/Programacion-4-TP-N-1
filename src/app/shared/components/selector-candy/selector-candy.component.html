@@ -1,0 +1,46 @@
+<section class="selector-candy" aria-label="Productos y combos de Candy Bar">
+  @if (candy.cargando()) { <p role="status">Cargando Candy Bar…</p> }
+  @if (candy.error()) {
+    <p class="error" role="alert">{{ candy.error() }}</p>
+    <button type="button" (click)="candy.cargar()" [disabled]="candy.cargando()">Reintentar</button>
+  }
+  @if (combos().length) {
+    <h3>Combos</h3>
+    <div class="catalogo">
+      @for (combo of combos(); track combo.id) {
+        <article class="producto" [class.destacado]="combo.destacado">
+          @if (combo.destacado) { <span class="etiqueta">DESTACADO</span> }
+          <h4>{{ combo.nombre }}</h4>
+          <p>{{ candy.contenido(combo) }}</p>
+          @if (combo.incluyeEntrada) { <p class="etiqueta">Incluye 1 entrada normal · VIP abona diferencia</p> }
+          <strong>{{ combo.precioFijo | currency:'ARS':'symbol':'1.0-2' }}</strong>
+          <div class="cantidad" [attr.aria-label]="'Cantidad de ' + combo.nombre">
+            <button type="button" [disabled]="candy.bloqueado() || !candy.cantidad('COMBO', combo.id)" [attr.aria-label]="'Quitar ' + combo.nombre" (click)="candy.cambiar('COMBO', combo.id, candy.cantidad('COMBO', combo.id) - 1)">−</button>
+            <span aria-live="polite">{{ candy.cantidad('COMBO', combo.id) }}</span>
+            <button type="button" [disabled]="candy.bloqueado() || candy.cantidad('COMBO', combo.id) >= 10" [attr.aria-label]="'Agregar ' + combo.nombre" (click)="candy.cambiar('COMBO', combo.id, candy.cantidad('COMBO', combo.id) + 1)">+</button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+  <h3>Productos</h3>
+  <div class="categorias" aria-label="Filtrar productos">
+    <button type="button" [class.activa]="!categoria()" [attr.aria-pressed]="!categoria()" (click)="categoria.set('')">Todos</button>
+    @for (item of candy.catalogo().categorias; track item.id) {
+      <button type="button" [class.activa]="categoria() === item.id" [attr.aria-pressed]="categoria() === item.id" (click)="categoria.set(item.id)">{{ item.nombre }}</button>
+    }
+  </div>
+  <div class="catalogo">
+    @for (producto of productos(); track producto.id) {
+      <article class="producto">
+        <h4>{{ producto.nombre }}</h4>
+        <strong>{{ producto.precio | currency:'ARS':'symbol':'1.0-2' }}</strong>
+        <div class="cantidad" [attr.aria-label]="'Cantidad de ' + producto.nombre">
+          <button type="button" [disabled]="candy.bloqueado() || !candy.cantidad('PRODUCTO', producto.id)" [attr.aria-label]="'Quitar ' + producto.nombre" (click)="candy.cambiar('PRODUCTO', producto.id, candy.cantidad('PRODUCTO', producto.id) - 1)">−</button>
+          <span aria-live="polite">{{ candy.cantidad('PRODUCTO', producto.id) }}</span>
+          <button type="button" [disabled]="candy.bloqueado() || candy.cantidad('PRODUCTO', producto.id) >= 10" [attr.aria-label]="'Agregar ' + producto.nombre" (click)="candy.cambiar('PRODUCTO', producto.id, candy.cantidad('PRODUCTO', producto.id) + 1)">+</button>
+        </div>
+      </article>
+    } @empty { @if (!candy.cargando() && !candy.error()) { <p>No hay productos disponibles en esta categoría.</p> } }
+  </div>
+</section>
