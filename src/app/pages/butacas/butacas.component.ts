@@ -153,22 +153,19 @@ export class ButacasComponent implements OnInit, OnDestroy {
   }
 
   private mensajeErrorCompra(error: unknown): string {
-    const detalle = error as { message?: string; code?: string; details?: string; hint?: string } | null;
-    const mensaje = detalle?.message || (error instanceof Error ? error.message : 'Error desconocido al crear la orden.');
-    const texto = `${mensaje} ${detalle?.details ?? ''} ${detalle?.hint ?? ''}`;
-    if (detalle?.code === 'PGRST202' && texto.includes('crear_orden_con_comprobante')) {
-      return 'Falta instalar la función de creación del ticket en Supabase. Ejecutá supabase/sql/comprobante-compra-qr.sql en el SQL Editor y luego volvé a intentar.';
-    }
-    if (/crear_orden_butacas_pendiente/i.test(texto) && /function|schema cache|does not exist|no existe/i.test(texto)) {
-      return 'Falta instalar o actualizar la función SQL que crea las órdenes. Ejecutá supabase/sql/retener-butacas-orden-pendiente.sql y supabase/sql/comprobante-compra-qr.sql en Supabase y volvé a intentar.';
-    }
-    if (/obtener_comprobante_orden/i.test(texto) && /function|schema cache|does not exist|no existe/i.test(texto)) {
-      return 'Falta instalar la función SQL del comprobante. Ejecutá supabase/sql/comprobante-compra-qr.sql en Supabase y volvé a intentar.';
-    }
+    // El detalle técnico queda en la consola; al cliente solo le llega un texto entendible.
+    console.error('Error al crear la orden', error);
+    const detalle = error as { message?: string; code?: string; details?: string } | null;
+    const texto = `${detalle?.message ?? ''} ${detalle?.details ?? ''}`;
     if (detalle?.code === '23505' && texto.includes('entradas_funcion_id_butaca_id_key')) {
       return 'Esa butaca ya está asociada a una orden anterior. Recargá el mapa y elegí otra butaca.';
     }
-    return detalle?.code ? `${mensaje} (código ${detalle.code})` : mensaje;
+    // P0001 son las validaciones propias de la base, ya redactadas para el usuario.
+    // Los errores sin código son los que genera la propia aplicación.
+    if (detalle?.message && (detalle.code === 'P0001' || detalle.code === undefined)) {
+      return detalle.message;
+    }
+    return 'No pudimos completar la compra. Intentá nuevamente en unos minutos.';
   }
 
   private async actualizarReservas(): Promise<void> {

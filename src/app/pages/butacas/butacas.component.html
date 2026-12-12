@@ -67,10 +67,13 @@
             </div>
           }
           @if (usuarioAutenticado()) {
-            <label>Cupón de descuento<input type="text" name="codigoCupon" maxlength="30" [(ngModel)]="codigoCupon" placeholder="Código del cupón"></label>
-            <small>Se valida al confirmar. Se aplica el mayor descuento disponible y se detalla en el ticket.</small>
+            <div class="cupon">
+              <label for="codigo-cupon">Cupón de descuento <span>Opcional</span></label>
+              <input id="codigo-cupon" type="text" name="codigoCupon" maxlength="30" autocomplete="off" spellcheck="false" [(ngModel)]="codigoCupon" [disabled]="comprando()" placeholder="Ingresá tu código">
+              <small>Se valida al confirmar. Se aplica el mayor descuento disponible y se detalla en el ticket.</small>
+            </div>
           }
-          @if (candy.seleccion().length) { <small>Los cupones se aplican a productos individuales, entradas fuera de combos y diferencias VIP. Los combos conservan su precio fijo.</small> }
+          @if (candy.seleccion().length) { <small class="nota-cupon">Los cupones se aplican a productos individuales, entradas fuera de combos y diferencias VIP. Los combos conservan su precio fijo.</small> }
           <button class="comprar" type="button" [disabled]="comprando() || compraBloqueadaEdad() || candyInvalido() || (candy.seleccion().length > 0 && (candy.cargando() || !!candy.error()))" (click)="comprar()">{{ comprando() ? 'Procesando…' : 'Comprar' }}</button>
           <small class="nota-pago">Al tocar Comprar se genera la orden y se abre tu ticket con QR válido. No se procesa un pago online.</small>
         }

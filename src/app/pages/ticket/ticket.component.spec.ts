@@ -1,8 +1,14 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { provideRouter } from '@angular/router';
 import { TicketComponent } from './ticket.component';
 import { ComprobanteCompra } from '../../core/services/compras.service';
+
+// El mismo idioma que configura app.config.ts, para que los precios se formateen igual que en la app.
+registerLocaleData(localeEsAr);
 
 describe('TicketComponent', () => {
   const comprobante: ComprobanteCompra = {
@@ -19,6 +25,7 @@ describe('TicketComponent', () => {
       imports: [TicketComponent],
       providers: [
         provideRouter([]),
+        { provide: LOCALE_ID, useValue: 'es-AR' },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => comprobante.ordenId } } } },
       ],
     }).compileComponents();
