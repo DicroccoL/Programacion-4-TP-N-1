@@ -23,10 +23,18 @@ export class ExperienciaClienteService {
   async obtenerMasVendidas(): Promise<PeliculaVendida[]> {
     const { data, error } = await this.auth.client.rpc('obtener_tres_peliculas_mas_vendidas');
     if (error) throw error;
-    return (data ?? []).map((row: Record<string, unknown>) => ({
+    const filas: PeliculaVendida[] = (data ?? []).map((row: Record<string, unknown>) => ({
       id: String(row['id']), titulo: String(row['titulo']), imagenUrl: String(row['imagen_url'] ?? ''),
       totalVendidas: Number(row['total_vendidas'] ?? 0),
     }));
+    if (filas.length === 0) return filas;
+
+    // La RPC no filtra películas dadas de baja: se descartan consultando `activa`.
+    const { data: activas, error: errorActivas } = await this.auth.client.from('peliculas')
+      .select('id').eq('activa', true).in('id', filas.map((fila) => fila.id));
+    if (errorActivas) throw errorActivas;
+    const idsActivas = new Set((activas ?? []).map((fila: Record<string, unknown>) => String(fila['id'])));
+    return filas.filter((fila) => idsActivas.has(fila.id));
   }
 
   async activarAlerta(peliculaId: string): Promise<void> {
