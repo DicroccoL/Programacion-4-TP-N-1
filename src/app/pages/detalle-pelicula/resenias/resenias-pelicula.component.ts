@@ -30,6 +30,7 @@ export class ReseniasPeliculaComponent implements OnInit {
   readonly error = signal('');
   readonly errorCarga = signal('');
   readonly mensaje = signal('');
+  readonly eliminandoId = signal<string | null>(null);
   readonly promedio = computed(() => {
     const items = this.resenias();
     return items.length ? items.reduce((suma, item) => suma + item.puntaje, 0) / items.length : 0;
@@ -83,6 +84,27 @@ export class ReseniasPeliculaComponent implements OnInit {
       this.error.set('No se pudo guardar la reseña. Revisá tu conexión e intentá nuevamente.');
     } finally {
       this.guardando.set(false);
+    }
+  }
+
+  /** Solo administración: pide confirmación, borra la reseña y recarga la lista. */
+  async eliminarResenia(resenia: Resenia): Promise<void> {
+    if (!this.authService.isAdmin()) return;
+    if (!confirm(`¿Eliminar la reseña de ${resenia.nombreAutor}?`)) return;
+
+    this.eliminandoId.set(resenia.id);
+    this.error.set('');
+    this.mensaje.set('');
+    try {
+      await this.reseniasService.eliminar(resenia.id);
+      this.resenias.set(await this.reseniasService.obtenerPorPelicula(this.peliculaId()));
+      this.cargarReseniaPropia();
+      this.mensaje.set('La reseña fue eliminada.');
+    } catch (e) {
+      const detalle = e instanceof Error ? e.message : '';
+      this.error.set(detalle || 'No se pudo eliminar la reseña.');
+    } finally {
+      this.eliminandoId.set(null);
     }
   }
 

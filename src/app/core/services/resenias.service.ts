@@ -88,5 +88,18 @@ export class ReseniasService {
 
     if (error) throw error;
   }
+
+  /**
+   * Elimina una reseña por id. La RPC `eliminar_resenia` solo lo permite a administradores.
+   */
+  async eliminar(reseniaId: string): Promise<void> {
+    const { data, error } = await this.authService.client.rpc('eliminar_resenia', {
+      p_resenia_id: reseniaId,
+    });
+
+    if (error) throw error;
+    if (data !== true) {
+      throw new Error('Supabase no confirmó la eliminación de la reseña.');
+    }
+  }
 }
-// a futuro voy a agregar la opcion de siendo admin borrar reseñas de otros usuarios

@@ -27,6 +27,7 @@ export class PeliculasService {
     const { data, error } = await this.authService.client
       .from('peliculas')
       .select('*')
+      .eq('activa', true)
       .order('fecha_estreno', { ascending: true });
 
     if (error) {
@@ -45,6 +46,7 @@ export class PeliculasService {
       .from('peliculas')
       .select('*')
       .eq('estado', 'EN_CARTELERA')
+      .eq('activa', true)
       .order('fecha_estreno', { ascending: true });
 
     if (error) {
@@ -63,6 +65,7 @@ export class PeliculasService {
       .from('peliculas')
       .select('*')
       .eq('estado', 'PROXIMAMENTE')
+      .eq('activa', true)
       .order('fecha_estreno', { ascending: true });
 
     if (error) {
@@ -81,6 +84,7 @@ export class PeliculasService {
       .from('peliculas')
       .select('*')
       .eq('id', id)
+      .eq('activa', true)
       .single();
 
     if (error) {
@@ -120,18 +124,20 @@ export class PeliculasService {
   }
 
   /**
-   * Elimina una película por id.
-   * Se usa desde el listado del panel administrativo.
+   * Da de baja lógica una película por id mediante la RPC `eliminar_pelicula`
+   * (marca `activa = false`). La RPC comprueba el rol administrador; funciones,
+   * reseñas y ventas se conservan. Se usa desde el listado del panel administrativo.
    */
   async eliminar(id: string): Promise<void> {
-    const { error } = await this.authService.client
-      .from('peliculas')
-      .delete()
-//No utilizar Delete utilizar Bajas logicas
-      .eq('id', id);
+    const { data, error } = await this.authService.client.rpc('eliminar_pelicula', {
+      p_pelicula_id: id,
+    });
 
     if (error) {
       throw error;
+    }
+    if (data !== true) {
+      throw new Error('Supabase no confirmó la eliminación de la película.');
     }
   }
 

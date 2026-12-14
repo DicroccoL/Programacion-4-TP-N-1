@@ -78,6 +78,17 @@
             @if (resenia.createdAt) {
               <time [dateTime]="resenia.createdAt">{{ resenia.createdAt | fechaArgentina: true }}</time>
             }
+            @if (authService.isAdmin()) {
+              <button
+                type="button"
+                class="resenia-eliminar"
+                [disabled]="eliminandoId() === resenia.id"
+                [attr.aria-label]="'Eliminar reseña de ' + resenia.nombreAutor"
+                (click)="eliminarResenia(resenia)"
+              >
+                {{ eliminandoId() === resenia.id ? 'Eliminando…' : 'Eliminar' }}
+              </button>
+            }
           </div>
           @if (resenia.comentario) {
             <p>{{ resenia.comentario }}</p>

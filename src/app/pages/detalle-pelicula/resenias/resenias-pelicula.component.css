@@ -130,6 +130,27 @@
   color: var(--border-strong);
 }
 
+.resenia-eliminar {
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #f87171;
+  border-radius: 6px;
+  background: transparent;
+  color: #f87171;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.resenia-eliminar:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.resenia-eliminar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .resenia-error {
   color: #f87171;
 }
